@@ -1,5 +1,5 @@
 /* Starry Town — a walkable portfolio island. The rules live here; view3d.js draws the picture. */
-import { createView } from './view3d.js?v=30';
+import { createView } from './view3d.js?v=31';
 (() => {
 'use strict';
 
@@ -10,7 +10,7 @@ const guestDef = EX.residents.find(r => r.id === 'guest');
 let ownerGuest = null;
 try {
   const m = /[#&]g=([\w-]+)/.exec(location.hash);
-  if (m) { const j = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); ownerGuest = Object.assign(GA.clean(j), { message: String(j.message || '').slice(0, 600) }); }
+  if (m) { const j = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); ownerGuest = Object.assign(GA.clean(j), { message: String(j.message || '').slice(0, 600), contact: String(j.contact || '').slice(0, 120) }); }
 } catch (e) {}
 const guestLines = { en: guestDef.lines.en.slice(), zh: guestDef.lines.zh.slice() };
 function dressGuest(d) {
@@ -1084,7 +1084,13 @@ let draft = null;
 const guestIdx = RES.findIndex(r => r.def.id === 'guest');
 function openGuest(step, msg) {
   const u = t(), G = EX.guestbook, joined = flags.has('guest') && guestLook;
-  if (ownerGuest) return showCard('✍️', G.name[lang], '', `<div class="g-face">${GA.svg(ownerGuest, 110)}</div><p class="lead center"><b>${esc(ownerGuest.name)}</b></p><p class="center">${esc(ownerGuest.message || '')}</p>`, 'mini', () => openGuest());
+  if (ownerGuest) {
+    const c = ownerGuest.contact, isMail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c);
+    const how = c
+      ? `<div class="rows"><${isMail ? `a class="row" href="mailto:${esc(c)}"` : 'div class="row"'}><small>${esc(G.mailContact[lang].replace(/[:：]\s*$/, ''))}</small><b>${esc(c)}</b></${isMail ? 'a' : 'div'}></div>`
+      : `<p class="center" style="opacity:.75">${lang === 'zh' ? '他没有另外留联系方式。直接回复你收到的那封邮件，就会发到他的邮箱。' : 'No contact left. Reply to the email this link came in, and it reaches them.'}</p>`;
+    return showCard('✍️', G.name[lang], '', `<div class="g-face">${GA.svg(ownerGuest, 110)}</div><p class="lead center"><b>${esc(ownerGuest.name)}</b>${ownerGuest.line ? ` · “${esc(ownerGuest.line)}”` : ''}</p><p class="center">${esc(ownerGuest.message || '')}</p>${how}`, 'mini', () => openGuest());
+  }
   if (!step) step = joined ? 'home' : 'design';
   const note = msg ? `<p class="mbti-msg" style="color:#c9584e">${esc(msg)}</p>` : '';
   if (step === 'design') {
@@ -1122,7 +1128,7 @@ let lastMail = '';
 function sendNote() {            // opens the visitor's own mail app with the note ready to send; nothing is stored anywhere else
   const u = t(), G = EX.guestbook, message = ($('gMsg').value || '').trim().slice(0, 500), contact = ($('gContact').value || '').trim().slice(0, 120);
   if (!message) return openGuest('note', u.gNeedMsg);
-  const code = btoa(unescape(encodeURIComponent(JSON.stringify({ name: guestLook.name, species: guestLook.species, color: guestLook.color, accent: guestLook.accent, acc: guestLook.acc, line: guestLook.line, message })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify({ name: guestLook.name, species: guestLook.species, color: guestLook.color, accent: guestLook.accent, acc: guestLook.acc, line: guestLook.line, message, contact })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const link = 'https://starry-nn.github.io/starry-town/#g=' + code;
   lastMail = [message, '', '— ' + guestLook.name + ' (' + GA.icon(guestLook.species) + ')', contact ? G.mailContact[lang] + contact : '', '', G.mailLink[lang], link].filter((x, i) => x !== '' || i === 1 || i === 4).join('\n');
   const subject = G.mailSubject[lang].replace('{n}', guestLook.name);
@@ -1378,7 +1384,7 @@ function start() {
   const back = hasProgress();
   started = true; $('intro').hidden = true; audio();
   EX.tasks.forEach(k => { if (taskDone(k.id)) tasksSeen.add(k.id); });   // returning visitors: no replay of old announcements
-  renderHud(); say(back ? t().helloBack : t().hello);
+  renderHud(); if (ownerGuest) openGuest(); else say(back ? t().helloBack : t().hello);
 }
 $('btnView').onclick = () => { $('btnView').blur(); nextView(); };
 $('btnZoomIn').onclick = () => { $('btnZoomIn').blur(); zoomBy(1 / 1.2); }; $('btnZoomOut').onclick = () => { $('btnZoomOut').blur(); zoomBy(1.2); };
